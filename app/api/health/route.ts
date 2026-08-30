@@ -1,17 +1,27 @@
+import { isRequestAuthorized } from "@/lib/auth";
+import { getKey } from "@/lib/fish";
+
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /**
- * 回報伺服器端有沒有讀到 FISH_API_KEY。
- * 只回 true/false 與長度，永遠不回傳金鑰本身。
+ * 先確認登入，再回報伺服器端有沒有讀到 FISH_API_KEY。
+ * 永遠不回傳金鑰內容或長度。
  */
-export async function GET() {
-  const raw = process.env.FISH_API_KEY ?? "";
-  const key = raw.trim();
-  const isPlaceholder = key === "" || key.includes("在本機填入") || key.startsWith("<");
+export async function GET(req: Request) {
+  const accessPassword = (process.env.VOICELAB_ACCESS_PASSWORD ?? "").trim();
+  const accessConfigured = Boolean(accessPassword);
+
+  if (!isRequestAuthorized(req, accessPassword)) {
+    return Response.json(
+      { authenticated: false, accessConfigured },
+      { status: accessConfigured ? 401 : 503 },
+    );
+  }
 
   return Response.json({
-    configured: !isPlaceholder,
-    keyLength: isPlaceholder ? 0 : key.length,
+    authenticated: true,
+    accessConfigured,
+    fishConfigured: Boolean(getKey()),
   });
 }

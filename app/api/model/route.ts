@@ -1,4 +1,6 @@
 import { FISH_BASE, getKey, keyMissingResponse, describeFishError } from "@/lib/fish";
+import { requireAuthorizedRequest } from "@/lib/auth";
+import { isVoiceFileTooLarge } from "@/lib/limits";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -11,6 +13,9 @@ export const maxDuration = 120;
  * 參考：https://docs.fish.audio/features/voice-cloning
  */
 export async function POST(req: Request) {
+  const denied = requireAuthorizedRequest(req);
+  if (denied) return denied;
+
   const key = getKey();
   if (!key) return keyMissingResponse();
 
@@ -26,6 +31,12 @@ export async function POST(req: Request) {
 
   if (!(voice instanceof File) || voice.size === 0) {
     return Response.json({ error: "沒有收到音檔。" }, { status: 400 });
+  }
+  if (isVoiceFileTooLarge(voice.size)) {
+    return Response.json(
+      { error: "音檔超過網頁版 4 MB 上限。請改用 MP3、M4A 或 OPUS，保留 60 到 120 秒內容。" },
+      { status: 413 },
+    );
   }
   if (!title) {
     return Response.json(

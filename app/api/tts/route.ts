@@ -7,6 +7,7 @@ import {
   clamp,
   AUDIO_MIME,
 } from "@/lib/fish";
+import { requireAuthorizedRequest } from "@/lib/auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,6 +20,9 @@ export const maxDuration = 120;
  * 參考：https://docs.fish.audio/api-reference/endpoint/openapi-v1/text-to-speech
  */
 export async function POST(req: Request) {
+  const denied = requireAuthorizedRequest(req);
+  if (denied) return denied;
+
   const key = getKey();
   if (!key) return keyMissingResponse();
 
